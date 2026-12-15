@@ -1,0 +1,136 @@
+[project]
+name = "tcrl"
+version = "0.1.0"
+description = "The official Python SDK for the tcrl API"
+readme = "README.md"
+license = "Apache-2.0"
+authors = [
+{ name = "Tcrl authors", email = "tcrl@tencent.com" },
+]
+keywords = ["tcrl", "machine learning"]
+dependencies = [
+    "httpx[http2]>=0.23.0, <1",
+    "pydantic>=1.9.0, <3",
+    "typing-extensions>=4.10, <5",
+    "anyio>=4.14.2, <5",
+    "distro>=1.7.0, <2",
+    "sniffio",
+    "numpy",
+    "transformers",
+    "rich>=13.0.0",
+    "click>=8.0.0",
+]
+
+requires-python = ">= 3.11"
+classifiers = [
+  "Typing :: Typed",
+  "Intended Audience :: Developers",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Operating System :: OS Independent",
+  "Operating System :: POSIX",
+  "Operating System :: MacOS",
+  "Operating System :: POSIX :: Linux",
+  "Operating System :: Microsoft :: Windows",
+  "Topic :: Software Development :: Libraries :: Python Modules",
+  "License :: OSI Approved :: Apache Software License"
+]
+
+[project.scripts]
+tcrl = "tcrl.cli.__main__:cli"
+
+[project.optional-dependencies]
+aiohttp = ["aiohttp>=3.14.4", "httpx_aiohttp>=0.1.8"]
+torch = ["torch"]
+
+[tool.uv]
+managed = true
+required-version = ">=0.5.0"
+# version pins are in uv.lock
+# 安全修复：为传递依赖设置最低版本下限（CVE 修复版本），避免被旧版本回退
+constraint-dependencies = [
+    "certifi>=2026.10.18",
+    "h2>=4.4.1",
+    "hpack>=4.2.0",
+    "idna>=3.15",
+    "pygments>=2.20.0",
+]
+
+[dependency-groups]
+dev = [
+    "pyright==1.1.402",
+    "mypy",
+    "respx",
+    "pytest>=9.0.3",
+    "pytest-asyncio>=1.5.0",
+    "ruff",
+    "time-machine",
+    "dirty-equals>=0.6.0",
+    "importlib-metadata>=6.7.0",
+    "rich>=13.7.1",
+    "nest_asyncio==1.6.0",
+    "pytest-xdist>=3.6.1",
+]
+
+[build-system]
+requires = ["hatchling==1.26.3", "hatch-fancy-pypi-readme"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build]
+include = [
+  "src/*"
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/tcrl"]
+
+[tool.hatch.build.targets.sdist]
+# Basically everything except hidden files/directories (such as .github, .devcontainers, .python-version, etc)
+include = [
+  "/*.toml",
+  "/*.json",
+  "/*.lock",
+  "/*.md",
+  "/mypy.ini",
+  "/noxfile.py",
+  "bin/*",
+  "examples/*",
+  "src/*",
+  "tests/*",
+]
+
+[tool.hatch.metadata.hooks.fancy-pypi-readme]
+content-type = "text/markdown"
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.fragments]]
+path = "README.md"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--tb=short -n auto"
+xfail_strict = true
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+filterwarnings = [
+  "error"
+]
+
+[tool.pyright]
+# this enables practically every flag given by pyright.
+# there are a couple of flags that are still disabled by
+# default in strict mode as they are experimental and niche.
+typeCheckingMode = "strict"
+pythonVersion = "3.8"
+
+exclude = [
+    "_dev",
+    ".venv",
+    ".nox",
+]
+
+reportImplicitOverride = true
+reportOverlappingOverload = false
+
+reportImportCycles = false
+reportPrivateUsage = false
