@@ -1,5 +1,5 @@
 [project]
-name = "tcrl"
+name = "tencent-tcrl"
 version = "0.1.0"
 description = "The official Python SDK for the tcrl API"
 readme = "README.md"

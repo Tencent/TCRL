@@ -52,8 +52,8 @@ pip install -e ".[aiohttp,torch]"     # all optional dependencies
 
 ```bash
 cd tcrl
-uv build                              # outputs dist/tcrl-0.1.0.tar.gz and dist/tcrl-0.1.0-py3-none-any.whl
-pip install dist/tcrl-0.1.0-py3-none-any.whl
+uv build                              # outputs dist/tencent_tcrl-0.1.0.tar.gz and dist/tencent_tcrl-0.1.0-py3-none-any.whl
+pip install dist/tencent_tcrl-0.1.0-py3-none-any.whl
 ```
 
 > Building requires `hatchling==1.26.3` and `hatch-fancy-pypi-readme`; pip fetches them automatically.
