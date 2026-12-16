@@ -1,9 +1,55 @@
-# tcrl Python SDK
+# TCRL Python SDK
 
-The official Python SDK for the tcrl training service: LoRA fine-tuning, sampling/inference, checkpoint management, and a command-line tool.
+[![PyPI](https://img.shields.io/pypi/v/tencent-tcrl.svg)](https://pypi.org/project/tencent-tcrl/)
+[![Python](https://img.shields.io/pypi/pyversions/tencent-tcrl.svg)](https://pypi.org/project/tencent-tcrl/)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+[![Docs](https://img.shields.io/badge/docs-TCRL-blue.svg)](https://cloud.tencent.com/document/product/589/139320)
 
-- Package: `tcrl` · Version: `0.1.0` · License: Apache-2.0
-- CLI entry point: `tcrl`
+**The official Python SDK for TCRL (Tencent Cloud Reinforcement Learning)** — the cloud-native, serverless post-training service on Tencent Cloud. It gives you LoRA fine-tuning, sampling/inference, checkpoint management and a command-line tool through a small set of programmable APIs.
+
+> 📖 中文文档请看 [README_zh.md](README_zh.md) · 📦 SDK: `tencent-tcrl` · 🍳 示例与 Skill: `tcrl-cookbook`
+
+- **Package:** `tcrl` (import name) / `tencent-tcrl` (PyPI) · **Version:** `0.1.0` · **License:** Apache-2.0
+- **CLI entry point:** `tcrl`
+- **Protocol:** compatible with the Tinker SDK wire protocol, with `tcrl://` checkpoint paths
+
+---
+
+## Contents
+
+| Section | What you'll find |
+| --- | --- |
+| [What is TCRL?](#what-is-tcrl) | How the SDK and the cloud service split responsibilities |
+| [Features](#features) | Capabilities at a glance |
+| [Requirements](#requirements) | Python version and API key |
+| [Install](#install) | PyPI (recommended) and source installs |
+| [Configuration](#configuration) | API key and endpoint |
+| [Quickstart](#quickstart) | First LoRA training loop, sampling, checkpoints, futures, errors |
+| [Cookbook, recipes & Skills](#cookbook-recipes--skills) | Ready-to-run post-training recipes and zero-code workflows |
+| [Command line interface](#command-line-interface) | `tcrl run` / `tcrl checkpoint` / `tcrl version` |
+| [Environment variables](#environment-variables) | Every supported variable |
+| [Project layout](#project-layout) / [Development](#development) | Code map, tests, lint and type checks |
+| [Compatibility notes](#compatibility-notes) / [Troubleshooting](#troubleshooting) | Protocol details and common errors |
+| [Contributing](#contributing) / [Resources](#resources) / [License](#license) | Community, links, license |
+
+---
+
+## What is TCRL?
+
+TCRL is a **serverless post-training service**: you keep control of the algorithm, the cloud takes care of the infrastructure. A short Python script on any internet-connected machine — a laptop, a CPU workstation or a Notebook — describes the data, the RL environment, the loss and the training loop. The heavy computation is submitted to TCRL through the SDK and executed on GPU clusters in the cloud.
+
+| You write (locally) | TCRL handles (in the cloud) |
+| --- | --- |
+| Data, `Datum` / `ModelInput`, RL environments, rewards | Distributed forward/backward and optimizer steps across GPUs |
+| Loss functions, training loops, evaluation logic | Parallelism strategy, memory and communication optimization, retries |
+| `forward_backward()`, `optim_step()`, `sample()` calls | Model weight preparation, loading and versioning |
+| Checkpoint and experiment bookkeeping | Scheduling, task tracking, logs, usage metering |
+
+Three design choices matter in practice:
+
+- **Programmable, not a black box.** Custom losses, rewards and training loops stay in your code. Fine-tuning is not reduced to a fixed form with a few knobs.
+- **Change one string to change a model.** Base weights are referenced by `model_id`; there is no need to download and re-upload large checkpoints.
+- **Take your weights with you.** Training uses LoRA, so the resulting adapter can be downloaded, published, pushed to Hugging Face and used outside TCRL.
 
 ## Features
 
@@ -21,9 +67,30 @@ The official Python SDK for the tcrl training service: LoRA fine-tuning, samplin
 - An API key for the tcrl service (must start with the `tml-` prefix)
 - No version pinning: the server's exact-version gate only applies to `tinker` SDK clients; `tcrl` identifies itself with the `X-TCRL-SDK-Version` header and is accepted on any version
 
-## Installation
+## Install
 
-### 1. uv (recommended, isolated environment)
+### PyPI (recommended)
+
+Two commands are enough to get started. The SDK is published as `tencent-tcrl` and imported as `tcrl`; `tcrl-cookbook` adds ready-to-run recipes and Skills.
+
+```bash
+pip install tencent-tcrl
+pip install tcrl-cookbook   # optional: post-training recipes, examples and Skills
+```
+
+Optional extras are also available from PyPI/source installs:
+
+```bash
+pip install "tencent-tcrl[aiohttp]"          # add the aiohttp transport
+pip install "tencent-tcrl[torch]"            # add torch (direct tensors, custom losses)
+pip install "tencent-tcrl[aiohttp,torch]"    # all optional dependencies
+```
+
+### Install from source
+
+The source-based options below are kept for contributors and for working directly with this repository.
+
+#### 1. uv (isolated environment)
 
 ```bash
 cd tcrl
@@ -38,7 +105,7 @@ uv sync
 uv run tcrl --help
 ```
 
-### 2. pip (install into the current environment)
+#### 2. pip (install into the current environment)
 
 ```bash
 cd tcrl
@@ -48,7 +115,7 @@ pip install -e ".[torch]"             # add torch (direct tensors, custom losses
 pip install -e ".[aiohttp,torch]"     # all optional dependencies
 ```
 
-### 3. Build a distribution, then install it
+#### 3. Build a distribution, then install it
 
 ```bash
 cd tcrl
@@ -58,7 +125,7 @@ pip install dist/tencent_tcrl-0.1.0-py3-none-any.whl
 
 > Building requires `hatchling==1.26.3` and `hatch-fancy-pypi-readme`; pip fetches them automatically.
 
-### 4. Install from the lock file
+#### 4. Install from the lock file
 
 ```bash
 pip install -r requirements-dev.lock   # dev dependencies: pytest, ruff, pyright, mypy, ...
@@ -84,7 +151,11 @@ export TCRL_BASE_URL="http://api.tencenttcrl.com"
 
 You can also pass these explicitly in code: `ServiceClient(api_key="tml-...", base_url="...")`.
 
+Create an API key in the [TCRL console](https://console.cloud.tencent.com/emr/tcrl).
+
 ## Quickstart
+
+The shortest path: `pip install tencent-tcrl` → set `TCRL_API_KEY` → run the training loop below → `save_weights_for_sampler` → `sample`.
 
 ### Training (LoRA fine-tuning)
 
@@ -203,6 +274,39 @@ except TcrlError as exc:      # base class of all SDK errors
     print("request failed:", exc)
 ```
 
+## Cookbook, recipes & Skills
+
+`tcrl-cookbook` is the companion package for **implementations of post-training algorithms using the TCRL SDK**. Install it when you want a complete, runnable task instead of writing everything from scratch:
+
+```bash
+pip install tcrl-cookbook
+```
+
+What it adds on top of the SDK:
+
+| Layer | What it provides |
+| --- | --- |
+| Recipes | Ready-to-run SFT / preference optimization / RL training scripts, each with its own data loader, metrics and evaluation |
+| Skills | Agent-facing Skills that let coding agents submit jobs, read training metrics and suggest parameter changes — a zero-code path from dataset to trained adapter |
+| Examples | Reference implementations of `Datum` construction, custom losses, rewards and checkpoint handling |
+
+A typical recipe-driven run looks like this:
+
+```bash
+export TCRL_API_KEY=<your-api-key>
+python3 -m tcrl_cookbook.recipes.chat_sl.train \
+    model_name=Qwen/Qwen3-8B \
+    dataset=no_robots \
+    train_on_what=last_assistant_turn \
+    learning_rate=5e-5 \
+    batch_size=64 \
+    lora_rank=32 \
+    eval_every=60 \
+    save_every=60
+```
+
+The SDK in this repository stays intentionally small: it owns the client, types, transport and CLI. Recipes and Skills live in the cookbook package so they can evolve independently.
+
 ## Command line interface
 
 ```bash
@@ -272,7 +376,7 @@ pyright                 # strict type checking
 mypy                    # type checking (tests and _files.py excluded)
 ```
 
-Type checking is configured in `pyproject.toml` (`[tool.pyright]`) and `mypy.ini`; lint and format rules live in `.ruff.toml`.
+Type checking is configured in `pyproject.toml` (`[tool.pyright]`) and `mypy.ini`; `ruff` uses its default rule set in this repository.
 
 ## Compatibility notes
 
@@ -290,6 +394,23 @@ Type checking is configured in `pyproject.toml` (`[tool.pyright]`) and `mypy.ini
   Paths must look like `tcrl://run-id/weights/0001`. The backend `tinker://...` form is accepted on input, but everything the SDK shows you uses `tcrl://`.
 - **`api_key must start with the 'tml-' prefix`**
   The API key must begin with `tml-`; request a valid key from the service provider.
+
+## Contributing
+
+Issues and pull requests are welcome. For bug reports, please include the SDK version (`tcrl version`), Python version, a minimal reproduction and the relevant `TCRL_LOG=debug` output (with credentials redacted). For code changes, run `pytest`, `ruff check .`, `ruff format .`, `pyright` and `mypy` before opening a PR. See [CONTRIBUTING.md](CONTRIBUTING.md) for details.
+
+## Resources
+
+| Resource | Link |
+| --- | --- |
+| GitHub (SDK source) | https://github.com/Tencent/TCRL |
+| PyPI (SDK) | https://pypi.org/project/tencent-tcrl/ |
+| PyPI (Cookbook, recipes & Skills) | https://pypi.org/project/tcrl-cookbook/ |
+| TCRL console / API keys | https://console.cloud.tencent.com/emr/tcrl |
+| Product overview | https://cloud.tencent.com/document/product/589/139320 |
+| Advantages | https://cloud.tencent.com/document/product/589/139322 |
+| Models & pricing | https://cloud.tencent.com/document/product/589/139323 |
+| 中文 README | [README_zh.md](README_zh.md) |
 
 ## License
 
